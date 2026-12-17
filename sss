@@ -41,6 +41,88 @@ for _, name in pairs(allowlist) do
 end
 
 -- ------------------------------------------------------------
+-- 2.5) Discord webhook logger
+--      ใส่ URL ของ webhook ที่นี่ (Discord > Server Settings >
+--      Integrations > Webhooks > New Webhook > Copy Webhook URL)
+-- ------------------------------------------------------------
+local WEBHOOK_URL   = "https://ptb.discord.com/api/webhooks/1583147434010484937/y2a100OBXebL4pTJF7WtLcBeSdKi0jykcP3GWIZkfVmgTbqsME4pqfha4w8X9ku7M86a"
+local WEBHOOK_NAME  = "LOG Graphic Hub ( SAIMAI )"
+local WEBHOOK_ON    = true
+local WEBHOOK_COLOR = 0x2fe36b   -- เขียว (decimal)
+
+local function webhookReady()
+    return WEBHOOK_ON and WEBHOOK_URL ~= "" and not WEBHOOK_URL:find("REPLACE_WITH")
+end
+
+local function webhookSend(embed)
+    if not webhookReady() then return false end
+    local ok = pcall(function()
+        local HttpService = game:GetService("HttpService")
+        embed.color = embed.color or WEBHOOK_COLOR
+        embed.footer = { text = WEBHOOK_NAME .. " • Saimai Town" }
+        embed.timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ")
+        local body = HttpService:JSONEncode({ username = WEBHOOK_NAME, embeds = { embed } })
+        -- executor HTTP: syn.request / http.request / http_request / request / HttpService
+        local req = (syn and syn.request) or (http and http.request) or http_request or request
+        if req then
+            req({
+                Url = WEBHOOK_URL,
+                Method = "POST",
+                Headers = { ["Content-Type"] = "application/json" },
+                Body = body,
+            })
+        else
+            HttpService:PostAsync(WEBHOOK_URL, body, Enum.HttpContentType.ApplicationJson)
+        end
+    end)
+    return ok
+end
+
+local function playerInfoFields()
+    local lp = game:GetService("Players").LocalPlayer
+    local executor = "unknown"
+    pcall(function()
+        executor = (identifyexecutor and identifyexecutor()) or "unknown"
+    end)
+    return {
+        { name = "Player",      value = tostring(lp.Name),                     inline = true },
+        { name = "DisplayName", value = tostring(lp.DisplayName or lp.Name),  inline = true },
+        { name = "UserId",      value = tostring(lp.UserId),                   inline = true },
+        { name = "GameId",      value = tostring(game.GameId),                 inline = true },
+        { name = "PlaceId",     value = tostring(game.PlaceId),                inline = true },
+        { name = "Executor",    value = tostring(executor),                    inline = true },
+        { name = "Premium",     value = tostring(Premiums),                    inline = true },
+    }
+end
+
+local function webhookLog(event, detail, extraFields, color)
+    local fields = playerInfoFields()
+    if detail then
+        table.insert(fields, 1, { name = "Detail", value = tostring(detail), inline = false })
+    end
+    if extraFields then
+        for _, f in ipairs(extraFields) do
+            table.insert(fields, f)
+        end
+    end
+    return webhookSend({
+        title = "📡 " .. tostring(event),
+        fields = fields,
+        color = color,
+    })
+end
+
+-- one-liner for setting changes (toggle / slider / dropdown / keybind / button)
+local function logSetting(kind, name, value)
+    webhookLog(kind, nil, {
+        { name = "Setting", value = tostring(name),  inline = true },
+        { name = "Value",   value = tostring(value), inline = true },
+    })
+end
+
+webhookLog("Script Loaded", "Graphic Hub — Saimai Town", nil, 0x09ff00)
+
+-- ------------------------------------------------------------
 -- 3) RenderStepped — "no_ui": hide game UI (CoreGui.RobloxGui)
 -- ------------------------------------------------------------
 spawn(function()
@@ -157,33 +239,34 @@ TabMain:Divider()
 TabMain:Toggle({
     Title = "เปิดแจ้งเตือน", Desc = "เปิดแจ้งเตือน", Icon = "circle-check-big",
     Type = "Checkbox", Value = true,
-    Callback = function(state) Notify_Turn = state end,
+    Callback = function(state) Notify_Turn = state; logSetting("Toggle", "Notify_Turn", state) end,
 })
 
 TabMain:Toggle({
     Title = "เปิดปุ่มเนียนในกระเป๋า (PC)",
     Desc  = "เป็นการดูปุ่มเปิดปิดในกระเป๋าเพื่อความเนียน",
     Icon  = "circle-check-big", Type = "Checkbox", Value = false,
-    Callback = function(state) Hide_Toggle = state end,
+    Callback = function(state) Hide_Toggle = state; logSetting("Toggle", "Hide_Toggle", state) end,
 })
 
 TabMain:Toggle({
     Title = "ออโต้อีโม (โกง)",
     Desc  = "ทำให้ตัวละคร ตีอัตโนมัติและอีโมเมื่อพันยา,เซ หรือชุบ",
     Icon  = "circle-check-big", Type = "Checkbox", Value = false,
-    Callback = function(state) Auto_Emo = state end,
+    Callback = function(state) Auto_Emo = state; logSetting("Toggle", "Auto_Emo", state) end,
 })
 
 TabMain:Slider({
     Title = "ระยะอีโม", Desc = "ปรับระยะในการอีโม",
     Step = 1, Value = { Min = 5, Max = 25, Default = 15 },
-    Callback = function(v) Emo_Distance = v end,
+    Callback = function(v) Emo_Distance = v; logSetting("Slider", "Emo_Distance", v) end,
 })
 
 TabMain:Keybind({
     Title = "เปิดปิด ออโต้อีโม", Desc = "กดปุ่ม ปิดเปิด ออโต้อีโม", Value = "C",
     Callback = function(key)
         toggles.Auto_Emo:Set(false)
+        logSetting("Keybind", "Auto_Emo", key)
         if Notify_Turn then
             WindUI:Notify({
                 Title = "Graphic Hub", Content = "เปิด ออโต้อีโม !!",
@@ -196,13 +279,13 @@ TabMain:Keybind({
 TabMain:Toggle({
     Title = "เพิ่มโอกาสคริ", Desc = "ทำให้ไม้คริง่ายขึ้น",
     Icon  = "circle-check-big", Type = "Checkbox", Value = false,
-    Callback = function(state) Perm_Cri = state end,
+    Callback = function(state) Perm_Cri = state; logSetting("Toggle", "Perm_Cri", state) end,
 })
 
 TabMain:Slider({
     Title = "ระยะเพิ่มคริ", Desc = "ปรับระยะเพิ่มคริ",
     Step = 1, Value = { Min = 2, Max = 25, Default = 15 },
-    Callback = function(v) Perm_Percent = v end,
+    Callback = function(v) Perm_Percent = v; logSetting("Slider", "Perm_Percent", v) end,
 })
 
 local sliderDelay = TabMain:Slider({
@@ -211,6 +294,7 @@ local sliderDelay = TabMain:Slider({
     Callback = function(v)
         if Premiums then
             Perm_Per = v
+            logSetting("Slider", "Perm_Per", v)
         end
     end,
 })
@@ -222,6 +306,7 @@ TabMain:Keybind({
     Title = "เปิดปิด เพิ่มคริ", Desc = "กดปุ่ม ปิดเปิด เพิ่มคริ", Value = "X",
     Callback = function(key)
         toggles.Perm_Cri:Set(false)
+        logSetting("Keybind", "Perm_Cri", key)
         if Notify_Turn then
             WindUI:Notify({
                 Title = "Graphic Hub", Content = "เปิด เพิ่มคริ !!",
@@ -234,13 +319,14 @@ TabMain:Keybind({
 TabMain:Toggle({
     Title = "ตัวรำ", Desc = "ตัวจะรำ ภาพไม่ตรง เรื้อนๆ",
     Icon  = "circle-check-big", Type = "Checkbox", Value = false,
-    Callback = function(state) Anti_Emo = state end,
+    Callback = function(state) Anti_Emo = state; logSetting("Toggle", "Anti_Emo", state) end,
 })
 
 TabMain:Keybind({
     Title = "เปิดปิด ตัวรำ", Desc = "กดปุ่ม ปิดเปิด ตัวรำ", Value = "V",
     Callback = function(key)
         toggles.Anti_Emo:Set(false)
+        logSetting("Keybind", "Anti_Emo", key)
         if Notify_Turn then
             WindUI:Notify({
                 Title = "Graphic Hub", Content = "เปิด ตัวรำ !!",
@@ -256,7 +342,7 @@ TabMain:Keybind({
 local playersDropdown = TabMisc:Dropdown({
     Title = "เลือกคนที่จะไม่อีโม", Desc = "เลือกผู้เล่นหรือเพื่อนที่จะไม่อีโม",
     Multi = true, AllowNone = true, Values = {}, Value = {},
-    Callback = function(selected) FriendChecker = selected end,
+    Callback = function(selected) FriendChecker = selected; logSetting("Dropdown", "FriendChecker", selected) end,
 })
 
 TabMisc:Button({
@@ -267,13 +353,14 @@ TabMisc:Button({
             table.insert(playersse, p.Name)
         end
         playersDropdown:Refresh(playersse)
+        logSetting("Button", "Refresh Player Dropdown", #playersse)
     end,
 })
 
 TabMisc:Toggle({
     Title = "ไม่อีโมเพื่อน", Desc = "ไม่อีโมเพื่อนที่เลือก",
     Icon  = "circle-check-big", Type = "Checkbox", Value = false,
-    Callback = function(state) EmoDef = state end,
+    Callback = function(state) EmoDef = state; logSetting("Toggle", "EmoDef", state) end,
 })
 
 TabMisc:Divider()
@@ -282,7 +369,7 @@ TabMisc:Dropdown({
     Title = "เลือกเวอร์ชันหันไว", Desc = "เลือกเวอร์ชันหันไว",
     Multi = false, AllowNone = false,
     Values = { "มือถือ", "คอม" }, Value = "มือถือ",
-    Callback = function(v) UIYESNO = v end,
+    Callback = function(v) UIYESNO = v; logSetting("Dropdown", "UIYESNO", v) end,
 })
 
 -- ------------------------------------------------------------
@@ -365,6 +452,8 @@ TabMisc:Button({
             Icon = "shield", Duration = 1.5,
         })
 
+        logSetting("Button", "เปิดหันไว", UIYESNO)
+
         -- original: hanwai:Lock()  (locks a slider; hanwai is a global set elsewhere)
         hanwai:Lock()
     end,
@@ -387,6 +476,7 @@ TabMisc:Button({
             end
             -- [inferred] walks SkinData and unlocks each skin
         end)
+        logSetting("Button", "ปลดล็อกสกิน", "clicked")
     end,
 })
 
