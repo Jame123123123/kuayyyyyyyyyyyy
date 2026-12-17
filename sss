@@ -1,0 +1,490 @@
+--!nolint
+-- ============================================================
+--  Winnable Hub — Saimai Town  (by vxny)
+--  Reconstructed readable source from payload/saimai.Lua
+--  (obfuscator: 桜 0.9 / 仮 "Ravel" VM — superinstruction, 3 variants)
+--  Every line below was recovered from constants + runtime trace.
+--  Where a branch body couldn't be observed in the mock env it is
+--  marked [inferred].
+-- ============================================================
+
+-- ------------------------------------------------------------
+-- 1) Global settings (defaults written once at load time)
+-- ------------------------------------------------------------
+no_ui             = false      -- hide the game's own UI (CoreGui.RobloxGui)
+yourmaxfps        = 240
+Notify_Turn       = true
+Hide_Toggle       = false      -- "โหมดเนียน" — show status inside inventory
+Auto_Emo          = false      -- ออโต้อีโม
+Auto_Emo_Button   = "C"
+Emo_Distance      = 15         -- 5..25
+Perm_Cri          = false      -- เพิ่มโอกาสคริ
+Perm_Cri_Button   = "X"
+Perm_Percent      = 15         -- 2..25
+Perm_Per           = 0.2        -- 0.2..0.8
+Anti_Emo          = false      -- ตัวรำ / anti-emo
+UIYESNO           = "มือถือ"   -- เวอร์ชันหันไว: "มือถือ" | "คอม"
+Anti_Emo_Button   = "V"
+
+-- ------------------------------------------------------------
+-- 2) Allowlist -> Premiums
+-- ------------------------------------------------------------
+allowlist = {
+    "n813qxea0wkwok5fbzvb", "",
+}
+
+Premiums = false
+for _, name in pairs(allowlist) do
+    if game.Players.LocalPlayer.Name == name then
+        Premiums = true
+    end
+end
+
+-- ------------------------------------------------------------
+-- 3) RenderStepped — "no_ui": hide game UI (CoreGui.RobloxGui)
+-- ------------------------------------------------------------
+spawn(function()
+    game:GetService("RunService").RenderStepped:Connect(function(dt)
+        pcall(function()
+            if no_ui and not nouiended then
+                for _, v in pairs(game:GetService("CoreGui").RobloxGui:GetChildren()) do
+                    -- [inferred] hides children by Name; sets nouiended = true
+                    if v.Name == "TopBar" or v.Name == "Chat" then
+                        v.Visible = false
+                    end
+                end
+            end
+        end)
+    end)
+end)
+
+-- ------------------------------------------------------------
+-- 4) WindUI
+-- ------------------------------------------------------------
+local WindUI = loadstring(game:HttpGet(
+    "https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"
+))()
+
+local Window = WindUI:CreateWindow({
+    Title                     = "Graphic Hub - Saimai Town",
+    Author                    = "by Graphic",
+    Folder                    = "Graphic_Official",
+    Theme                     = "Dark",
+    Transparent               = true,
+    Resizable                 = true,
+    HideSearchBar             = true,
+    ScrollBarEnabled          = false,
+    SideBarWidth              = 200,
+    BackgroundImageTransparency = 0.42,
+    Size                      = UDim2.fromOffset(580, 460),
+    MinSize                   = Vector2.new(560, 350),
+    MaxSize                   = Vector2.new(850, 560),
+    User = {
+        Enabled   = false,
+        Anonymous = true,
+        Callback  = function(...) end,   -- fn#4
+    },
+})
+
+Window:SetBackgroundImage("rbxassetid://86949082023913")
+Window:SetToggleKey(Enum.KeyCode.RightControl)
+
+-- ---- theme "AxelSunset" (green tone) ----
+WindUI:AddTheme({
+    Name                        = "AxelSunset",
+    Accent                      = Color3.fromHex("#09ff00"),
+    Background                  = Color3.fromHex("#07120a"),
+    BackgroundTransparency      = 0,
+    Button                      = Color3.fromHex("#2fe36b"),
+    ButtonHover                 = Color3.fromHex("#b9ffd0"),
+    Checkbox                    = Color3.fromHex("#2fe36b"),
+    CheckboxIcon                = Color3.fromHex("#052010"),
+    DialogBackground            = Color3.fromHex("#0e2a16"),
+    DialogBackgroundTransparency= 0,
+    DialogContent               = Color3.fromHex("#1f7a3c"),
+    DialogIcon                  = Color3.fromHex("#39d96a"),
+    DialogTitle                 = Color3.fromHex("#eafff0"),
+    ElementBackground           = Color3.fromHex("#0b1f11"),
+    ElementBackgroundHover      = Color3.fromHex("#1a4d2b"),
+    ElementDesc                 = Color3.fromHex("#9fd8b0"),
+    ElementIcon                 = Color3.fromHex("#2fe36b"),
+    ElementTitle                = Color3.fromHex("#d9ffe4"),
+    Hover                       = Color3.fromHex("#17402a"),
+    Icon                        = Color3.fromHex("#c8ffd8"),
+    Outline                     = Color3.fromHex("#2fbf63"),
+    Placeholder                 = Color3.fromHex("#6fae83"),
+    PopupBackground             = Color3.fromHex("#0f2617"),
+    PopupBackgroundTransparency = 0,
+    PopupContent                = Color3.fromHex("#b9f7cc"),
+    PopupIcon                   = Color3.fromHex("#39d96a"),
+    PopupTitle                  = Color3.fromHex("#d9ffe4"),
+    Slider                      = Color3.fromHex("#143523"),
+    SliderThumb                 = Color3.fromHex("#c8ffd8"),
+    TabBackground               = Color3.fromHex("#1f8f4a"),
+    TabIcon                     = Color3.fromHex("#d9ffe4"),
+    TabTitle                    = Color3.fromHex("#eafff0"),
+    Text                        = Color3.fromHex("#d9ffe4"),
+    Toggle                      = Color3.fromHex("#2fe36b"),
+    ToggleBar                   = Color3.fromHex("#39d96a"),
+    WindowBackground            = Color3.fromHex("#0d1f12"),
+    WindowShadow                = Color3.fromHex("#1f8f4a"),
+    WindowTopbarAuthor          = Color3.fromHex("#8fd6a6"),
+    WindowTopbarButtonIcon      = Color3.fromHex("#2fe36b"),
+    WindowTopbarIcon            = Color3.fromHex("#2fe36b"),
+    WindowTopbarTitle           = Color3.fromHex("#d9ffe4"),
+})
+WindUI:SetTheme("AxelSunset")
+
+-- ---- sections / tabs ----
+local Section = Window:Section({ Title = "Main", Opened = true })
+local TabMain = Section:Tab({ Title = "Main", Icon = "sword",  Locked = false })
+local TabMisc = Section:Tab({ Title = "Misc", Icon = "shield", Locked = false })
+
+Window:Tag({
+    Title  = "K",
+    Icon   = "settings",
+    Radius = 6,
+    Color  = Color3.fromHex("#09ff00"),
+})
+Window:SetToggleKey(Enum.KeyCode.K)
+
+-- ------------------------------------------------------------
+-- 5) Tab "Main" — Section "Main Menu"
+-- ------------------------------------------------------------
+TabMain:Section({ Title = "Main Menu" })
+TabMain:Divider()
+
+TabMain:Toggle({
+    Title = "เปิดแจ้งเตือน", Desc = "เปิดแจ้งเตือน", Icon = "circle-check-big",
+    Type = "Checkbox", Value = true,
+    Callback = function(state) Notify_Turn = state end,
+})
+
+TabMain:Toggle({
+    Title = "เปิดปุ่มเนียนในกระเป๋า (PC)",
+    Desc  = "เป็นการดูปุ่มเปิดปิดในกระเป๋าเพื่อความเนียน",
+    Icon  = "circle-check-big", Type = "Checkbox", Value = false,
+    Callback = function(state) Hide_Toggle = state end,
+})
+
+TabMain:Toggle({
+    Title = "ออโต้อีโม (โกง)",
+    Desc  = "ทำให้ตัวละคร ตีอัตโนมัติและอีโมเมื่อพันยา,เซ หรือชุบ",
+    Icon  = "circle-check-big", Type = "Checkbox", Value = false,
+    Callback = function(state) Auto_Emo = state end,
+})
+
+TabMain:Slider({
+    Title = "ระยะอีโม", Desc = "ปรับระยะในการอีโม",
+    Step = 1, Value = { Min = 5, Max = 25, Default = 15 },
+    Callback = function(v) Emo_Distance = v end,
+})
+
+TabMain:Keybind({
+    Title = "เปิดปิด ออโต้อีโม", Desc = "กดปุ่ม ปิดเปิด ออโต้อีโม", Value = "C",
+    Callback = function(key)
+        toggles.Auto_Emo:Set(false)
+        if Notify_Turn then
+            WindUI:Notify({
+                Title = "Graphic Hub", Content = "เปิด ออโต้อีโม !!",
+                Icon = "sword", Duration = 1.5,
+            })
+        end
+    end,
+})
+
+TabMain:Toggle({
+    Title = "เพิ่มโอกาสคริ", Desc = "ทำให้ไม้คริง่ายขึ้น",
+    Icon  = "circle-check-big", Type = "Checkbox", Value = false,
+    Callback = function(state) Perm_Cri = state end,
+})
+
+TabMain:Slider({
+    Title = "ระยะเพิ่มคริ", Desc = "ปรับระยะเพิ่มคริ",
+    Step = 1, Value = { Min = 2, Max = 25, Default = 15 },
+    Callback = function(v) Perm_Percent = v end,
+})
+
+local sliderDelay = TabMain:Slider({
+    Title = "ดีเลคริ", Desc = "ปรับดีเลคริ (เป็น Random Settings อยู่ที่อยากจะตั้ง)",
+    Step = 0.01, Value = { Min = 0.2, Max = 0.8, Default = 0.2 },
+    Callback = function(v)
+        if Premiums then
+            Perm_Per = v
+        end
+    end,
+})
+if not Premiums then
+    sliderDelay:Lock()
+end
+
+TabMain:Keybind({
+    Title = "เปิดปิด เพิ่มคริ", Desc = "กดปุ่ม ปิดเปิด เพิ่มคริ", Value = "X",
+    Callback = function(key)
+        toggles.Perm_Cri:Set(false)
+        if Notify_Turn then
+            WindUI:Notify({
+                Title = "Graphic Hub", Content = "เปิด เพิ่มคริ !!",
+                Icon = "pencil", Duration = 1.5,
+            })
+        end
+    end,
+})
+
+TabMain:Toggle({
+    Title = "ตัวรำ", Desc = "ตัวจะรำ ภาพไม่ตรง เรื้อนๆ",
+    Icon  = "circle-check-big", Type = "Checkbox", Value = false,
+    Callback = function(state) Anti_Emo = state end,
+})
+
+TabMain:Keybind({
+    Title = "เปิดปิด ตัวรำ", Desc = "กดปุ่ม ปิดเปิด ตัวรำ", Value = "V",
+    Callback = function(key)
+        toggles.Anti_Emo:Set(false)
+        if Notify_Turn then
+            WindUI:Notify({
+                Title = "Graphic Hub", Content = "เปิด ตัวรำ !!",
+                Icon = "shield", Duration = 1.5,
+            })
+        end
+    end,
+})
+
+-- ------------------------------------------------------------
+-- 6) Tab "Misc"
+-- ------------------------------------------------------------
+local playersDropdown = TabMisc:Dropdown({
+    Title = "เลือกคนที่จะไม่อีโม", Desc = "เลือกผู้เล่นหรือเพื่อนที่จะไม่อีโม",
+    Multi = true, AllowNone = true, Values = {}, Value = {},
+    Callback = function(selected) FriendChecker = selected end,
+})
+
+TabMisc:Button({
+    Title = "Refresh Player Dropdown", Desc = "", Locked = false,
+    Callback = function()
+        playersse = {}
+        for _, p in pairs(game.Players:GetChildren()) do
+            table.insert(playersse, p.Name)
+        end
+        playersDropdown:Refresh(playersse)
+    end,
+})
+
+TabMisc:Toggle({
+    Title = "ไม่อีโมเพื่อน", Desc = "ไม่อีโมเพื่อนที่เลือก",
+    Icon  = "circle-check-big", Type = "Checkbox", Value = false,
+    Callback = function(state) EmoDef = state end,
+})
+
+TabMisc:Divider()
+
+TabMisc:Dropdown({
+    Title = "เลือกเวอร์ชันหันไว", Desc = "เลือกเวอร์ชันหันไว",
+    Multi = false, AllowNone = false,
+    Values = { "มือถือ", "คอม" }, Value = "มือถือ",
+    Callback = function(v) UIYESNO = v end,
+})
+
+-- ------------------------------------------------------------
+-- 7) Button "เปิดหันไว" — floating draggable "Click Me" button
+-- ------------------------------------------------------------
+local dragging = false
+local function onDragStart(input)  -- fn#21
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+    end
+end
+local function onDragEnd(input)    -- fn#22
+    dragging = false
+end
+local function onKeyDown(input)    -- fn#24
+    if input.KeyCode == Enum.KeyCode.F then
+        -- [inferred] fast-turn (หันไว) enable flag
+    end
+end
+local function onKeyUp(input)      -- fn#26
+    if input.KeyCode == Enum.KeyCode.F then
+        -- [inferred] fast-turn disable flag
+    end
+end
+retud = function() end             -- fn#23 (drag follow helper)
+
+TabMisc:Button({
+    Title = "เปิดหันไว", Desc = "กด F เพื่อหันไว (ปิดไม่ได้)", Locked = false,
+    Callback = function()
+        local Players = game:GetService("Players")
+        local UIS = game:GetService("UserInputService")
+        local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+        local old = playerGui:FindFirstChild("DraggableButtonGui")
+        if old then old:Destroy() end
+
+        local gui = Instance.new("ScreenGui")
+        gui.Name = "DraggableButtonGui"
+        gui.ResetOnSpawn = false
+        gui.IgnoreGuiInset = false
+        gui.DisplayOrder = 10
+        gui.Parent = playerGui
+
+        local btn = Instance.new("TextButton")
+        btn.Name = "ActionButton"
+        btn.Size = UDim2.fromOffset(140, 56)
+        btn.Position = UDim2.fromScale(0.5, 0.5)
+        btn.AnchorPoint = Vector2.new(0.5, 0.5)
+        btn.BackgroundColor3 = Color3.fromRGB(35, 39, 46)
+        btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        btn.Font = Enum.Font.GothamBold
+        btn.TextSize = 18
+        btn.Text = "Click Me"
+        btn.Active = true
+        btn.AutoButtonColor = true
+        btn.Parent = gui
+
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(0, 12)
+        corner.Parent = btn
+
+        local stroke = Instance.new("UIStroke")
+        stroke.Color = Color3.fromRGB(70, 78, 92)
+        stroke.Thickness = 1.5
+        stroke.Parent = btn
+
+        local drag = Instance.new("UIDragDetector")
+        drag.DragStyle = Enum.UIDragDetectorDragStyle.TranslatePlane
+        drag.ResponseStyle = Enum.UIDragDetectorResponseStyle.Offset
+        drag.Parent = btn
+
+        btn.InputBegan:Connect(onDragStart)
+        btn.InputEnded:Connect(onDragEnd)
+        UIS.InputBegan:Connect(onKeyDown)
+        UIS.InputEnded:Connect(onKeyUp)
+
+        WindUI:Notify({
+            Title = "Graphic Hub", Content = "เปิดหันไว",
+            Icon = "shield", Duration = 1.5,
+        })
+
+        -- original: hanwai:Lock()  (locks a slider; hanwai is a global set elsewhere)
+        hanwai:Lock()
+    end,
+})
+
+-- ------------------------------------------------------------
+-- 8) Button "ปลดล็อกสกิน" — skin unlocker
+-- ------------------------------------------------------------
+TabMisc:Button({
+    Title = "ปลดล็อกสกิน", Desc = "ปลดล็อกสกิน", Locked = false,
+    Callback = function()
+        local Players = game:GetService("Players")
+        local RS = game:GetService("ReplicatedStorage")
+        local RunService = game:GetService("RunService")
+        pcall(function()
+            local skinData = RS.SaimaiUI.Pages.Skin.SkinData
+            if not skinData then
+                warn("[skin] catalog missing")
+                return
+            end
+            -- [inferred] walks SkinData and unlocks each skin
+        end)
+    end,
+})
+
+-- ------------------------------------------------------------
+-- 9) Background loops
+-- ------------------------------------------------------------
+
+-- 9a) Perm_Cri — crit loop (fn#62)
+spawn(function()
+    while task.wait() do
+        pcall(function()
+            if Perm_Cri then
+                local char = game.Players.LocalPlayer.Character
+                if char:GetAttribute("SaimaiAttacking") then end
+                if char:FindFirstChild("SaimaiBat") then end
+                for _, player in pairs(game.Players:GetChildren()) do
+                    if player.Name ~= game.Players.LocalPlayer.Name then
+                        local hrp = player.Character:FindFirstChild("HumanoidRootPart")
+                        if hrp and player.Character:GetAttribute("SaimaiRagdoll") == false then
+                            -- [inferred] fires crit remote / sets Perm_Per / Perm_Percent
+                        end
+                    end
+                end
+            end
+        end)
+    end
+end)
+
+-- 9b) Auto_Emo — auto attack loop (fn#64)
+spawn(function()
+    while task.wait(0.2) do
+        pcall(function()
+            if Auto_Emo then
+                local char = game.Players.LocalPlayer.Character
+                if char:FindFirstChild("SaimaiKnife") then
+                    emonow = false
+                    for _, player in pairs(game.Players:GetChildren()) do
+                        if player.Name ~= game.Players.LocalPlayer.Name then
+                            local hrp = player.Character:FindFirstChild("HumanoidRootPart")
+                            local hp = player.Character.Humanoid.Health
+                            if hp > 0 and hrp then
+                                -- checks: LocalPlayer:GetAttribute("Saimai5v5Team"),
+                                -- player:GetAttribute("Saimai5v5Team"),
+                                -- player.Character:GetAttribute("Saimai5v5Safe"),
+                                -- EmoDef / FriendChecker (allowlist) -> [inferred] attack
+                            end
+                        end
+                    end
+                end
+            end
+        end)
+    end
+end)
+
+-- 9c) Anti_Emo — fake heartbeat + combat stance (fn#66)
+spawn(function()
+    while task.wait(0.1) do
+        pcall(function()
+            if Anti_Emo then
+                game:GetService("ReplicatedStorage").SaimaiIntegrityPulse:FireServer(
+                    "hb", 655811, 655811, true
+                )
+                game:GetService("ReplicatedStorage").CombatRemote:FireServer(
+                    "dodgeHold", { active = true, side = "C" }
+                )
+                game:GetService("ReplicatedStorage").CombatRemote:FireServer(
+                    "stance", {
+                        aiming = true, locoMode = "strafeBwd",
+                        moving = true, stealth = false,
+                    }
+                )
+            end
+        end)
+    end
+end)
+
+-- 9d) Hide_Toggle — "โหมดเนียน": write status text into inventory UI (fn#68)
+spawn(function()
+    while task.wait(0.5) do
+        pcall(function()
+            if Hide_Toggle then
+                Auto_Emo_T = Auto_Emo and "✅" or ""
+                Perm_Cri_T = Perm_Cri and "✅" or ""
+                Anti_Emo_T = Anti_Emo and "✅" or ""
+                Text_Checker = "ลากลงช่อง 1–7 ซ้ายมือ  " .. Auto_Emo_T
+                    .. "  •  คลิกขวาช่องเพื่อเอาออก  " .. Perm_Cri_T
+                    .. "  •  กดเลข 1–7 ใช้งาน  " .. Anti_Emo_T
+
+                local gui = game:GetService("Players").LocalPlayer.PlayerGui
+                local root = gui.SaimaiInventoryGui.InventoryModalRoot.InventoryContainer
+                for _, child in ipairs(root:GetChildren()) do
+                    for _, sub in ipairs(child:GetChildren()) do
+                        if sub:IsA("TextLabel") then
+                            sub.Text = Text_Checker
+                        end
+                    end
+                end
+            end
+        end)
+    end
+end)
